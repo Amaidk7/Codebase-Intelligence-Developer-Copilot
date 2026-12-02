@@ -1,10 +1,12 @@
 import argparse
+import json
 import secrets
 
 from sqlalchemy import text
 
 from app.api.security import hash_key
 from app.db import session_scope
+from app.services.graph import impact_for_symbol
 from app.services.indexer import run_index_job
 
 
@@ -49,6 +51,34 @@ def index_repo(email: str, url: str, branch: str) -> None:
                 print(f"  {table}: {n}")
 
 
+def ask(email: str, repository_id: int, commit_sha: str, question: str) -> None:
+    from app.services.workflow import run_copilot  # heavy imports yahin, taaki baaki commands tez rahein
+
+    with session_scope() as s:
+        user_id = s.execute(text("SELECT id FROM users WHERE email = :e"), {"e": email}).scalar_one()
+        result = run_copilot(s, user_id, repository_id, commit_sha, question)
+    print("\n" + result["answer"] + "\n")
+    print("intent:", result["intent"], "| citations_valid:", result["citations_valid"],
+          "| abstained:", result["abstained"], "| latency_ms:", result["latency_ms"])
+    for c in result["citations"]:
+        print("  cited:", f'{c["path"]}:L{c["start_line"]}-L{c["end_line"]}')
+
+
+def impact(email: str, repository_id: int, commit_sha: str, symbol: str) -> None:
+    with session_scope() as s:
+        user_id = s.execute(text("SELECT id FROM users WHERE email = :e"), {"e": email}).scalar_one()
+        from app.services.access import check_access
+
+        if not check_access(s, user_id, repository_id):
+            raise SystemExit("No access to this repository")
+        commit_id = s.execute(
+            text("SELECT id FROM repository_commits WHERE repository_id = :r "
+                 "AND commit_sha = :s AND status = 'ready'"),
+            {"r": repository_id, "s": commit_sha},
+        ).scalar_one()
+        print(json.dumps(impact_for_symbol(s, commit_id, symbol), indent=2, default=str))
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -58,8 +88,22 @@ if __name__ == "__main__":
     ir.add_argument("email")
     ir.add_argument("url")
     ir.add_argument("--branch", default="main")
+    aq = sub.add_parser("ask")
+    aq.add_argument("email")
+    aq.add_argument("repository_id", type=int)
+    aq.add_argument("commit_sha")
+    aq.add_argument("question")
+    im = sub.add_parser("impact")
+    im.add_argument("email")
+    im.add_argument("repository_id", type=int)
+    im.add_argument("commit_sha")
+    im.add_argument("symbol")
     args = parser.parse_args()
     if args.cmd == "create-user":
         create_user(args.email)
-    else:
+    elif args.cmd == "index-repo":
         index_repo(args.email, args.url, args.branch)
+    elif args.cmd == "ask":
+        ask(args.email, args.repository_id, args.commit_sha, args.question)
+    else:
+        impact(args.email, args.repository_id, args.commit_sha, args.symbol)
