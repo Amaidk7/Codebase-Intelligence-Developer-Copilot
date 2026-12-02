@@ -1,0 +1,10 @@
+pyproject.toml
+app/__init__.py
+app/api/__init__.py
+app/integrations/__init__.py
+app/services/__init__.py
+codebase_copilot.egg-info/PKG-INFO
+codebase_copilot.egg-info/SOURCES.txt
+codebase_copilot.egg-info/dependency_links.txt
+codebase_copilot.egg-info/requires.txt
+codebase_copilot.egg-info/top_level.txt
