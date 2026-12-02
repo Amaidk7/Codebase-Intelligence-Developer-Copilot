@@ -1,3 +1,4 @@
+import re
 from sqlalchemy import text
 
 from app.config import settings
@@ -120,3 +121,21 @@ def select_evidence(primary: list[dict], extra: list[dict], limit: int = 8, per_
         if len(chosen) >= limit:
             break
     return chosen
+
+
+
+TEST_PATH = re.compile(r"(^|/)(tests?|__tests__)/|(^|/)test_[^/]*\.py$|_test\.py$")
+
+
+def demote_tests(rows: list[dict], question: str, factor: float = 0.5) -> list[dict]:
+    """Sawaal me 'test' na ho to test files ka score kam karo (experiment)."""
+    if re.search(r"\btests?\b", question, re.IGNORECASE):
+        return rows
+    out = []
+    for r in rows:
+        r = dict(r)
+        if TEST_PATH.search(r["path"]):
+            r["score"] = r.get("score", 0.0) * factor
+        out.append(r)
+    out.sort(key=lambda r: r.get("score", 0.0), reverse=True)
+    return out

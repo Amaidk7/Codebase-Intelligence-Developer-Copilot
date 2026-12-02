@@ -1,0 +1,37 @@
+[
+  {"id": "q01", "type": "symbol_lookup", "question": "Where is resolve_redirects defined?", "expected": ["SessionRedirectMixin.resolve_redirects"]},
+  {"id": "q02", "type": "symbol_lookup", "question": "Where is the CaseInsensitiveDict class defined?", "expected": ["CaseInsensitiveDict"]},
+  {"id": "q03", "type": "symbol_lookup", "question": "Where is HTTPDigestAuth implemented?", "expected": ["HTTPDigestAuth"]},
+  {"id": "q04", "type": "symbol_lookup", "question": "Where is get_netrc_auth defined?", "expected": ["get_netrc_auth"]},
+  {"id": "q05", "type": "symbol_lookup", "question": "Which function builds the default User-Agent string?", "expected": ["default_user_agent"]},
+  {"id": "q06", "type": "symbol_lookup", "question": "Where is the Session class defined?", "expected": ["Session"]},
+
+  {"id": "q07", "type": "exact_identifier", "question": "What does should_strip_auth do?", "expected": ["SessionRedirectMixin.should_strip_auth"]},
+  {"id": "q08", "type": "exact_identifier", "question": "Where is rewind_body defined?", "expected": ["rewind_body"]},
+  {"id": "q09", "type": "exact_identifier", "question": "Where is requote_uri defined?", "expected": ["requote_uri"]},
+  {"id": "q10", "type": "exact_identifier", "question": "Find the code for super_len", "expected": ["super_len"]},
+
+  {"id": "q11", "type": "flow", "question": "How are HTTP redirects handled?", "expected": ["SessionRedirectMixin.resolve_redirects", "SessionRedirectMixin.get_redirect_target"]},
+  {"id": "q12", "type": "flow", "question": "What happens when Session.send is called?", "expected": ["Session.send", "HTTPAdapter.send"]},
+  {"id": "q13", "type": "flow", "question": "How does requests decide which proxies to use for a URL?", "expected": ["select_proxy", "get_environ_proxies", "should_bypass_proxies"]},
+  {"id": "q14", "type": "flow", "question": "How is the request body encoded for form data and file uploads?", "expected": ["RequestEncodingMixin._encode_params", "RequestEncodingMixin._encode_files", "PreparedRequest.prepare_body"]},
+  {"id": "q15", "type": "flow", "question": "How does digest authentication build its header?", "expected": ["HTTPDigestAuth.build_digest_header"]},
+  {"id": "q16", "type": "flow", "question": "How are cookies extracted from a response and stored?", "expected": ["extract_cookies_to_jar"]},
+  {"id": "q17", "type": "flow", "question": "How does Response.json decode the body?", "expected": ["Response.json", "guess_json_utf"]},
+  {"id": "q18", "type": "flow", "question": "How does raise_for_status decide when to raise an error?", "expected": ["Response.raise_for_status"]},
+  {"id": "q19", "type": "flow", "question": "How is the URL prepared and validated before sending?", "expected": ["PreparedRequest.prepare_url"]},
+  {"id": "q20", "type": "flow", "question": "How does the HTTP adapter verify TLS certificates?", "expected": ["HTTPAdapter.cert_verify"]},
+
+  {"id": "q21", "type": "impact", "question": "What calls resolve_redirects?", "expected": ["Session.send"]},
+  {"id": "q22", "type": "impact", "question": "Which code would be affected if should_strip_auth changed?", "expected": ["SessionRedirectMixin.rebuild_auth"]},
+
+  {"id": "q23", "type": "test_discovery", "question": "Which tests cover HEAD request redirects?", "expected": ["TestRequests.test_http_301_doesnt_change_head_to_get", "TestRequests.test_http_302_doesnt_change_head_to_get", "TestRequests.test_http_303_doesnt_change_head_to_get"]},
+  {"id": "q24", "type": "test_discovery", "question": "Which tests check that redirects remove the Transfer-Encoding and body headers?", "expected": ["TestRequests.test_transfer_enc_removal_on_redirect", "TestRequests.test_header_and_body_removal_on_redirect"]},
+  {"id": "q25", "type": "test_discovery", "question": "Which test exercises a custom redirect mixin?", "expected": ["TestRequests.test_custom_redirect_mixin"]},
+
+  {"id": "q26", "type": "unanswerable", "question": "How does the Kubernetes autoscaler decide how many pods to run?", "expected": []},
+  {"id": "q27", "type": "unanswerable", "question": "Where is the GraphQL schema defined?", "expected": []},
+  {"id": "q28", "type": "unanswerable", "question": "How does this project train its neural network?", "expected": []},
+  {"id": "q29", "type": "unanswerable", "question": "Which function sends push notifications to mobile devices?", "expected": []},
+  {"id": "q30", "type": "unanswerable", "question": "How is the PostgreSQL connection configured?", "expected": []}
+]
