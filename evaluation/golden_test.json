@@ -1,0 +1,26 @@
+[
+  {"id": "t01", "type": "symbol_lookup", "question": "Where is the HTTPProxyAuth class defined?", "expected": ["HTTPProxyAuth"]},
+  {"id": "t02", "type": "symbol_lookup", "question": "Where is the LookupDict class defined?", "expected": ["LookupDict"]},
+  {"id": "t03", "type": "exact_identifier", "question": "What does prepend_scheme_if_needed do?", "expected": ["prepend_scheme_if_needed"]},
+  {"id": "t04", "type": "exact_identifier", "question": "Where is get_auth_from_url implemented?", "expected": ["get_auth_from_url"]},
+  {"id": "t05", "type": "exact_identifier", "question": "Show iter_slices", "expected": ["iter_slices"]},
+  {"id": "t06", "type": "flow", "question": "How does requests handle timeouts and connection errors when sending through the adapter?", "expected": ["HTTPAdapter.send"]},
+  {"id": "t07", "type": "flow", "question": "How does the response expose pagination links from the Link header?", "expected": ["Response.links"]},
+  {"id": "t08", "type": "flow", "question": "How are hooks dispatched on a response?", "expected": ["dispatch_hook"]},
+  {"id": "t09", "type": "flow", "question": "How does PreparedRequest set the Content-Length header?", "expected": ["PreparedRequest.prepare_content_length"]},
+  {"id": "t10", "type": "flow", "question": "How does PreparedRequest.prepare put all the preparation steps together?", "expected": ["PreparedRequest.prepare"]},
+  {"id": "t11", "type": "flow", "question": "How does the digest auth handler respond to a 401 challenge?", "expected": ["HTTPDigestAuth.handle_401"]},
+  {"id": "t12", "type": "flow", "question": "How does requests detect that a response is a permanent redirect?", "expected": ["Response.is_permanent_redirect"]},
+  {"id": "t13", "type": "flow", "question": "How are streamed responses decoded to text incrementally?", "expected": ["stream_decode_response_unicode"]},
+  {"id": "t14", "type": "impact", "question": "What calls get_redirect_target?", "expected": ["SessionRedirectMixin.resolve_redirects"]},
+  {"id": "t15", "type": "impact", "question": "What would be affected if requote_uri changed?", "expected": ["SessionRedirectMixin.resolve_redirects", "PreparedRequest.prepare_url"]},
+  {"id": "t16", "type": "impact", "question": "What calls rebuild_auth?", "expected": ["SessionRedirectMixin.resolve_redirects"]},
+  {"id": "t17", "type": "test_discovery", "question": "Which tests cover digest authentication?", "expected": ["TestRequests.test_DIGEST_HTTP_200_OK_GET", "TestRequests.test_DIGEST_STREAM"]},
+  {"id": "t18", "type": "test_discovery", "question": "Which tests check that CaseInsensitiveDict preserves the original key case?", "expected": ["TestCaseInsensitiveDict.test_preserve_key_case", "TestCaseInsensitiveDict.test_preserve_last_key_case"]},
+
+  {"id": "t19", "type": "unanswerable", "question": "How does the project handle WebSocket upgrades?", "expected": []},
+  {"id": "t20", "type": "unanswerable", "question": "Where is the SQL query builder implemented?", "expected": []},
+  {"id": "t21", "type": "unanswerable", "question": "How does the project send emails?", "expected": []},
+  {"id": "t22", "type": "unanswerable", "question": "Which module implements the command-line interface for batch jobs?", "expected": []},
+  {"id": "t23", "type": "unanswerable", "question": "How are user permissions and roles checked?", "expected": []}
+]

@@ -93,7 +93,7 @@ def should_abstain(evidence: list[dict], signals: dict) -> bool:
     return not signals["has_symbol"] and signals["best_dense"] < settings.min_dense_similarity
 
 
-def select_evidence(primary: list[dict], extra: list[dict], limit: int = 8, per_file: int = 3) -> list[dict]:
+def select_evidence(primary: list[dict], extra: list[dict], limit: int = 12, per_file: int = 5) -> list[dict]:
     """Halka reranker: RRF score + exact-symbol boost, overlap dedupe, diversity (per-file cap).
     Baad me yahan cross-encoder reranker laga sakte ho."""
     pool = [dict(r) for r in primary[:15]]
