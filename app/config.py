@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     llm_model: str = "claude-sonnet-5-5"
     workspace_dir: str = ".workspaces"
     max_file_bytes: int = 300_000
-    min_dense_similarity: float = 0.30
+    min_dense_similarity: float = 0.35
 
 
 settings = Settings()

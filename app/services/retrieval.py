@@ -86,13 +86,11 @@ def hybrid_retrieve(session, commit_id: int, question: str, embedder) -> tuple[l
 
 
 def should_abstain(evidence: list[dict], signals: dict) -> bool:
+    """Keyword hit ignore karte hain (common shabdon se hamesha mil jaata hai).
+    Symbol hit ho to abstain nahi; warna dense similarity threshold se neeche ho to abstain."""
     if not evidence:
         return True
-    return (
-        not signals["has_keyword"]
-        and not signals["has_symbol"]
-        and signals["best_dense"] < settings.min_dense_similarity
-    )
+    return not signals["has_symbol"] and signals["best_dense"] < settings.min_dense_similarity
 
 
 def select_evidence(primary: list[dict], extra: list[dict], limit: int = 8, per_file: int = 3) -> list[dict]:
