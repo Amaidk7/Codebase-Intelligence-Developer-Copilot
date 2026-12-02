@@ -79,6 +79,7 @@ def main() -> None:
     by_type: dict[str, dict[str, list[float]]] = {}
     latencies: list[float] = []
     unanswerable_rows, false_abstain, answerable_count = [], [], 0
+    answerable_signals: list[dict] = []
     missing_labels: list[str] = []
     misses: list[str] = []
     skipped = 0
@@ -113,6 +114,7 @@ def main() -> None:
                 continue
 
             answerable_count += 1
+            answerable_signals.append(signals)
             if abstain:
                 false_abstain.append(item["id"])
 
@@ -163,6 +165,20 @@ def main() -> None:
             print(f"  NOT abstained {qid}: best_dense={sig['best_dense']:.2f}, "
                   f"has_keyword={sig['has_keyword']}, has_symbol={sig['has_symbol']}")
 
+
+    print("\nAbstention threshold sweep (rule: abstain if no symbol hit AND best_dense < t; keyword hits ignored)")
+    if answerable_signals:
+        dense_vals = sorted(sig["best_dense"] for sig in answerable_signals)
+        print(f"  answerable best_dense: min={dense_vals[0]:.2f}, median={statistics.median(dense_vals):.2f}")
+    if unanswerable_rows:
+        un_vals = sorted(sig["best_dense"] for _, _, sig in unanswerable_rows)
+        print(f"  unanswerable best_dense: median={statistics.median(un_vals):.2f}, max={un_vals[-1]:.2f}")
+    for t in (0.15, 0.20, 0.25, 0.30, 0.35, 0.40):
+        ok = sum(1 for _, _, sig in unanswerable_rows if not sig["has_symbol"] and sig["best_dense"] < t)
+        bad = sum(1 for sig in answerable_signals if not sig["has_symbol"] and sig["best_dense"] < t)
+        print(f"  t={t:.2f}: unanswerable abstained {ok}/{len(unanswerable_rows)}, "
+              f"answerable wrongly abstained {bad}/{len(answerable_signals)}")
+
     p50 = statistics.median(latencies)
     p95 = sorted(latencies)[max(int(len(latencies) * 0.95) - 1, 0)]
     print(f"\nRetrieval latency (embed+search+graph): p50={p50:.0f} ms, p95={p95:.0f} ms")
@@ -176,10 +192,11 @@ def main() -> None:
         for m in misses:
             print("  ", m)
 
-    Path("evaluation/results.json").write_text(
+        out_path = Path(f"evaluation/results_{Path(args.golden).stem}.json")
+    out_path.write_text(
         json.dumps({"commit_sha": args.commit_sha, "scored": n_scored, "summary": summary,
                     "latency_ms": {"p50": p50, "p95": p95}}, indent=2), encoding="utf-8")
-    print("\nSaved evaluation/results.json")
+    print(f"\nSaved {out_path}")
 
 
 if __name__ == "__main__":

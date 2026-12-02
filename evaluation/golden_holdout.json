@@ -1,0 +1,23 @@
+[
+  {"id": "h01", "type": "symbol_lookup", "question": "Where is the HTTPAdapter class defined?", "expected": ["HTTPAdapter"]},
+  {"id": "h02", "type": "symbol_lookup", "question": "Where is cookiejar_from_dict defined?", "expected": ["cookiejar_from_dict"]},
+  {"id": "h03", "type": "exact_identifier", "question": "What does dict_from_cookiejar return?", "expected": ["dict_from_cookiejar"]},
+  {"id": "h04", "type": "exact_identifier", "question": "Where is check_header_validity implemented?", "expected": ["check_header_validity"]},
+  {"id": "h05", "type": "exact_identifier", "question": "Show parse_header_links", "expected": ["parse_header_links"]},
+  {"id": "h06", "type": "flow", "question": "How does requests handle HTTP basic authentication?", "expected": ["_basic_auth_str", "HTTPBasicAuth.__call__"]},
+  {"id": "h07", "type": "flow", "question": "How does Response.iter_content stream data in chunks?", "expected": ["Response.iter_content"]},
+  {"id": "h08", "type": "flow", "question": "How are connection pools created for an HTTP adapter?", "expected": ["HTTPAdapter.init_poolmanager"]},
+  {"id": "h09", "type": "flow", "question": "How does a session merge its settings with per-request settings?", "expected": ["merge_setting", "Session.prepare_request"]},
+  {"id": "h10", "type": "flow", "question": "How does requests work out the character encoding of a response?", "expected": ["get_encoding_from_headers", "Response.apparent_encoding"]},
+  {"id": "h11", "type": "impact", "question": "What would break if rebuild_method changed?", "expected": ["SessionRedirectMixin.resolve_redirects"]},
+  {"id": "h12", "type": "impact", "question": "What calls rebuild_proxies?", "expected": ["SessionRedirectMixin.resolve_redirects"]},
+  {"id": "h13", "type": "test_discovery", "question": "Which tests cover cookie handling during redirects?", "expected": ["TestRequests.test_cookielib_cookiejar_on_redirect"]},
+  {"id": "h14", "type": "test_discovery", "question": "Which test reads a redirect response body partially and then follows the redirect manually?", "expected": ["TestRequests.test_manual_redirect_with_partial_body_read"]},
+
+  {"id": "h15", "type": "unanswerable", "question": "How does the project implement OAuth2 token refresh?", "expected": []},
+  {"id": "h16", "type": "unanswerable", "question": "Where is the Redis cache layer configured?", "expected": []},
+  {"id": "h17", "type": "unanswerable", "question": "How are database migrations applied?", "expected": []},
+  {"id": "h18", "type": "unanswerable", "question": "Which code renders HTML templates for the web dashboard?", "expected": []},
+  {"id": "h19", "type": "unanswerable", "question": "How does the project compress images before upload?", "expected": []},
+  {"id": "h20", "type": "unanswerable", "question": "Where is the machine learning model loaded?", "expected": []}
+]
