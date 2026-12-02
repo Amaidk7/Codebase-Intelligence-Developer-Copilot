@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     llm_provider: str = "none"  # none | anthropic
     anthropic_api_key: str = ""
     llm_model: str = "claude-sonnet-5-5"
+    ollama_base_url: str = "http://localhost:11434"
     workspace_dir: str = ".workspaces"
     max_file_bytes: int = 300_000
     min_dense_similarity: float = 0.35

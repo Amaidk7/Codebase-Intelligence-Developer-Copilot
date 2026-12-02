@@ -9,7 +9,8 @@ from app.integrations.embeddings import get_embedder
 from app.integrations.llm import get_llm
 from app.services.access import check_access
 from app.services.answer import (SYSTEM_PROMPT, build_user_prompt, extract_citations,
-                                 extractive_answer, strip_invalid, verify_citations)
+                                 extractive_answer, normalize_citations, strip_invalid,
+                                 verify_citations)
 from app.services.graph import expand_with_graph, impact_for_symbol
 from app.services.retrieval import hybrid_retrieve, select_evidence, should_abstain
 from app.services.textutil import extract_identifiers
@@ -89,7 +90,7 @@ def build_workflow(session, embedder, llm):
 
     def synthesize(state: CopilotState) -> dict:
         if llm is None:
-            return {"draft": extractive_answer(state["question"], state["evidence"])}
+            return {"draft": normalize_citations(llm.generate(SYSTEM_PROMPT, prompt))}
         prompt = build_user_prompt(state["question"], state["evidence"], state["graph_context"],
                                    state["intent"], strict=state["attempts"] > 0)
         try:
