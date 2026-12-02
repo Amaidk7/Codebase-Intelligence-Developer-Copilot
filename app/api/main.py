@@ -2,6 +2,8 @@ import logging
 import time
 import uuid
 
+from contextlib import asynccontextmanager
+from app.integrations.embeddings import get_embedder
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import text
@@ -16,7 +18,16 @@ from app.services.workflow import run_copilot
 
 setup_logging()
 log = logging.getLogger("api")
-app = FastAPI(title="Codebase Intelligence & Developer Copilot", version="0.1.0")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    get_embedder().warm_up()  # model server start pe hi load, pehle request pe nahi
+    yield
+
+
+app = FastAPI(title="Codebase Intelligence & Developer Copilot", version="0.1.0",
+              lifespan=lifespan)
 
 
 @app.middleware("http")
@@ -26,12 +37,12 @@ async def request_context(request: Request, call_next):
     started = time.perf_counter()
     try:
         response = await call_next(request)
+        response.headers["x-request-id"] = rid
+        log.info("request", extra={"ctx": {"path": request.url.path, "status": response.status_code,
+                                           "latency_ms": int((time.perf_counter() - started) * 1000)}})
+        return response
     finally:
         request_id_var.reset(token)
-    response.headers["x-request-id"] = rid
-    log.info("request", extra={"ctx": {"path": request.url.path, "status": response.status_code,
-                                       "latency_ms": int((time.perf_counter() - started) * 1000)}})
-    return response
 
 
 class RepoCreate(BaseModel):
