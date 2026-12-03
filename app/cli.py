@@ -97,6 +97,32 @@ def impact_diff(email: str, repository_id: int, commit_sha: str, diff_file: str)
         ).scalar_one()
         print(json.dumps(impact_for_diff(s, commit_id, diff_text), indent=2, default=str))
 
+def check_reproducible(email: str, repository_id: int, commit_sha: str) -> None:
+    """Same commit ko dobara index karke dekhta hai ki result same aata hai ya nahi."""
+    from app.services.access import check_access
+    from app.services.fingerprint import index_fingerprint
+
+    with session_scope() as s:
+        user_id = s.execute(text("SELECT id FROM users WHERE email = :e"), {"e": email}).scalar_one()
+        if not check_access(s, user_id, repository_id):
+            raise SystemExit("No access to this repository")
+        commit_id = s.execute(
+            text("SELECT id FROM repository_commits WHERE repository_id = :r "
+                 "AND commit_sha = :s AND status = 'ready'"),
+            {"r": repository_id, "s": commit_sha},
+        ).scalar_one()
+        before = index_fingerprint(s, commit_id)
+        job_id = s.execute(text("INSERT INTO jobs (repository_id) VALUES (:r) RETURNING id"),
+                           {"r": repository_id}).scalar_one()
+    print("Before:", before)
+    print("Re-indexing the same commit (a few minutes)...")
+    run_index_job(repository_id, job_id, commit_sha)
+    with session_scope() as s:
+        after = index_fingerprint(s, commit_id)
+    print("After: ", after)
+    print("structure identical:", before["structure_hash"] == after["structure_hash"])
+    print("embeddings identical:", before["embedding_hash"] == after["embedding_hash"])
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -121,6 +147,10 @@ if __name__ == "__main__":
     idf.add_argument("repository_id", type=int)
     idf.add_argument("commit_sha")
     idf.add_argument("diff_file")
+    cr = sub.add_parser("check-reproducible")
+    cr.add_argument("email")
+    cr.add_argument("repository_id", type=int)
+    cr.add_argument("commit_sha")
     args = parser.parse_args()
     if args.cmd == "create-user":
         create_user(args.email)
@@ -130,5 +160,7 @@ if __name__ == "__main__":
         ask(args.email, args.repository_id, args.commit_sha, args.question)
     elif args.cmd == "impact":
         impact(args.email, args.repository_id, args.commit_sha, args.symbol)
-    else:
+    elif args.cmd == "impact-diff":
         impact_diff(args.email, args.repository_id, args.commit_sha, args.diff_file)
+    else:
+        check_reproducible(args.email, args.repository_id, args.commit_sha)

@@ -16,6 +16,8 @@ from app.services.graph import impact_for_symbol
 from app.services.indexer import run_index_job
 from app.services.workflow import run_copilot
 from app.services.diff_impact import impact_for_diff
+from app.api.ratelimit import chat_limit, impact_limit, index_limit
+from app.services.access import check_access
 
 setup_logging()
 log = logging.getLogger("api")
@@ -105,7 +107,7 @@ def health():
 
 @app.post("/v1/repos", status_code=202)
 def register_repo(body: RepoCreate, tasks: BackgroundTasks,
-                  user: dict = Depends(get_current_user), session: Session = Depends(get_session)):
+                  user: dict = Depends(index_limit), session: Session = Depends(get_session)):
     repo_id = session.execute(
         text("INSERT INTO repositories (owner_id, remote_url, default_branch) "
              "VALUES (:u, :url, :b) RETURNING id"),
@@ -123,7 +125,7 @@ def register_repo(body: RepoCreate, tasks: BackgroundTasks,
 
 @app.post("/v1/repos/{repository_id}/index", status_code=202)
 def start_index(repository_id: int, body: IndexRequest, tasks: BackgroundTasks,
-                user: dict = Depends(get_current_user), session: Session = Depends(get_session)):
+                user: dict = Depends(index_limit), session: Session = Depends(get_session)):
     require_repo(session, user, repository_id)
     job_id = _create_job(session, repository_id)
     session.commit()
@@ -186,7 +188,7 @@ def list_symbols(repository_id: int, commit_sha: str, path: str | None = None,
 
 
 @app.post("/v1/chat")
-def chat(body: ChatRequest, user: dict = Depends(get_current_user),
+def chat(body: ChatRequest, user: dict = Depends(chat_limit),
          session: Session = Depends(get_session)):
     require_repo(session, user, body.repository_id)
     try:
@@ -198,7 +200,7 @@ def chat(body: ChatRequest, user: dict = Depends(get_current_user),
 
 
 @app.post("/v1/impact")
-def impact(body: ImpactRequest, user: dict = Depends(get_current_user),
+def impact(body: ImpactRequest, user: dict = Depends(impact_limit),
            session: Session = Depends(get_session)):
     require_repo(session, user, body.repository_id)
     commit_id = _ready_commit_id(session, body.repository_id, body.commit_sha)
@@ -206,11 +208,28 @@ def impact(body: ImpactRequest, user: dict = Depends(get_current_user),
 
 
 @app.post("/v1/impact/diff")
-def impact_diff(body: DiffImpactRequest, user: dict = Depends(get_current_user),
+def impact_diff(body: DiffImpactRequest, user: dict = Depends(impact_limit),
                 session: Session = Depends(get_session)):
     require_repo(session, user, body.repository_id)
     commit_id = _ready_commit_id(session, body.repository_id, body.commit_sha)
     return impact_for_diff(session, commit_id, body.diff)
+
+
+@app.get("/v1/chunks/{chunk_id}")
+def get_chunk(chunk_id: int, user: dict = Depends(get_current_user),
+              session: Session = Depends(get_session)):
+    row = session.execute(
+        text("SELECT c.id, c.path, c.symbol, c.start_line, c.end_line, c.chunk_text, "
+             "rc.commit_sha, rc.repository_id FROM code_chunks c "
+             "JOIN repository_commits rc ON rc.id = c.commit_id WHERE c.id = :id"),
+        {"id": chunk_id},
+    ).mappings().first()
+    # Chunk na ho ya access na ho: dono ka jawab ek hi 404 (existence leak nahi hota)
+    if not row or not check_access(session, user["id"], row["repository_id"]):
+        raise HTTPException(404, "Chunk not found")
+    return {"id": row["id"], "path": row["path"], "symbol": row["symbol"],
+            "start_line": row["start_line"], "end_line": row["end_line"],
+            "commit_sha": row["commit_sha"], "text": row["chunk_text"]}
 
 
 @app.delete("/v1/repos/{repository_id}")
