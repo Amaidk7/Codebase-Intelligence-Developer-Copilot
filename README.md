@@ -57,8 +57,8 @@ Prerequisites: Python 3.11+, Git, a PostgreSQL database with the `vector` extens
 (for example a free Neon project; run `CREATE EXTENSION IF NOT EXISTS vector;` once).
 
 ```powershell
-git clone <this-repo-url>
-cd codebase-copilot
+git clone https://github.com/Amaidk7/Codebase-Intelligence-Developer-Copilot.git
+cd Codebase-Intelligence-Developer-Copilot
 py -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install torch --index-url https://download.pytorch.org/whl/cpu
