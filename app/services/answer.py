@@ -18,6 +18,8 @@ Cite by copying the cite_as value of an evidence block exactly, for example [src
 Never invent line ranges."""
 
 CITATION = re.compile(r"\[([^\[\]\s:]+):L(\d+)-L(\d+)\]")
+# Koi bhi [path-jaisa] token jo strict citation nahi hai, use bhi invalid maana jaayega
+PATHLIKE = re.compile(r"\[[^\[\]\s]*(?:/|\.(?:py|js|jsx|ts|tsx)\b)[^\[\]\s]*\]")
 
 
 def build_user_prompt(question: str, evidence: list[dict], graph_context: list[dict],
@@ -68,7 +70,8 @@ def extract_citations(answer: str) -> list[tuple[str, int, int]]:
 
 
 def verify_citations(answer: str, evidence: list[dict]) -> tuple[bool, list[str]]:
-    """Valid = kam se kam ek citation ho aur har citation kisi evidence block ke andar aaye."""
+    """Valid = kam se kam ek citation ho, har citation kisi evidence block ke andar aaye,
+    aur koi path-jaisa bracket token strict format ke bahar na ho."""
     found = CITATION.findall(answer)
     invalid: list[str] = []
     for path, a, b in found:
@@ -78,8 +81,11 @@ def verify_citations(answer: str, evidence: list[dict]) -> tuple[bool, list[str]
         )
         if not ok:
             invalid.append(f"[{path}:L{a}-L{b}]")
+    strict_tokens = {f"[{p}:L{a}-L{b}]" for p, a, b in found}
+    for token in PATHLIKE.findall(answer):
+        if token not in strict_tokens and token not in invalid:
+            invalid.append(token)
     return (len(found) > 0 and not invalid), invalid
-
 
 def strip_invalid(answer: str, invalid: list[str]) -> str:
     for token in invalid:
