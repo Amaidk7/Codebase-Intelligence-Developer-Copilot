@@ -13,11 +13,11 @@ from app.services.retrieval import (demote_tests, dense_search, keyword_search,
                                     reciprocal_rank_fusion, select_evidence,
                                     should_abstain, symbol_search)
 
-KS = (5, 8)
+KS = (5, 8, 12)
 MODES = ["dense_only", "keyword_only", "hybrid_no_symbol", "hybrid",
-         "hybrid_demote_tests", "pipeline_graph_demote"]
+         "hybrid_demote_tests", "pipeline_actual"]
 SHORT = {"dense_only": "dense", "keyword_only": "kw", "hybrid_no_symbol": "h-nosym",
-         "hybrid": "hybrid", "hybrid_demote_tests": "h-demote", "pipeline_graph_demote": "pipeline"}
+         "hybrid": "hybrid", "hybrid_demote_tests": "h-demote", "pipeline_actual": "pipeline"}
 
 
 def matches(chunk_symbol: str | None, expected: str) -> bool:
@@ -64,14 +64,35 @@ def label_exists(session, commit_id: int, expected: str) -> bool:
     return n > 0
 
 
+def get_commit_id(session, repo_id: int, sha: str) -> int:
+    return session.execute(
+        text("SELECT id FROM repository_commits WHERE repository_id = :r "
+             "AND commit_sha = :c AND status = 'ready'"),
+        {"r": repo_id, "c": sha},
+    ).scalar_one()
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("commit_sha")
     ap.add_argument("--repo-id", type=int, default=1)
     ap.add_argument("--golden", default="evaluation/golden_requests.json")
+    ap.add_argument("--check-labels", action="store_true",
+                    help="Sirf labels index me hain ya nahi, ye check karo (retrieval result nahi dikhta)")
     args = ap.parse_args()
 
     golden = json.loads(Path(args.golden).read_text(encoding="utf-8"))
+
+    if args.check_labels:
+        with session_scope() as s:
+            commit_id = get_commit_id(s, args.repo_id, args.commit_sha)
+            missing = [f'{it["id"]}: {e}' for it in golden for e in it["expected"]
+                       if not label_exists(s, commit_id, e)]
+        print(f"Labels missing from index: {len(missing)}")
+        for m in missing:
+            print("  ", m)
+        return
+
     embedder = get_embedder()
     embedder.warm_up()
 
@@ -85,11 +106,7 @@ def main() -> None:
     skipped = 0
 
     with session_scope() as s:
-        commit_id = s.execute(
-            text("SELECT id FROM repository_commits WHERE repository_id = :r "
-                 "AND commit_sha = :c AND status = 'ready'"),
-            {"r": args.repo_id, "c": args.commit_sha},
-        ).scalar_one()
+        commit_id = get_commit_id(s, args.repo_id, args.commit_sha)
 
         for item in golden:
             q, qtype = item["question"], item["type"]
@@ -101,8 +118,8 @@ def main() -> None:
             hybrid_nosym = reciprocal_rank_fusion([dense, sparse])
             hybrid = reciprocal_rank_fusion([sym, dense, sparse])
             demoted = demote_tests(hybrid, q)
-            extra, _ctx = expand_with_graph(s, commit_id, demoted[:15])
-            pipeline = select_evidence(demoted, extra)
+            extra, _ctx = expand_with_graph(s, commit_id, hybrid[:15])
+            pipeline = select_evidence(hybrid, extra)  # bilkul wahi jo workflow karta hai
             latencies.append((time.perf_counter() - started) * 1000)
 
             signals = {"best_dense": max((r["dense_sim"] for r in dense), default=0.0),
@@ -129,32 +146,33 @@ def main() -> None:
                 continue
 
             runs = {"dense_only": dense, "keyword_only": sparse, "hybrid_no_symbol": hybrid_nosym,
-                    "hybrid": hybrid, "hybrid_demote_tests": demoted, "pipeline_graph_demote": pipeline}
+                    "hybrid": hybrid, "hybrid_demote_tests": demoted, "pipeline_actual": pipeline}
             for mode, rows in runs.items():
                 ranked = ranked_symbols(rows)
                 sc = score(ranked, expected)
                 per_mode[mode].append(sc)
-                by_type.setdefault(qtype, {}).setdefault(mode, []).append(sc["recall@8"])
-                if mode == "pipeline_graph_demote" and sc["recall@8"] < 1.0:
-                    lost = [e for e in expected if not any(matches(x, e) for x in ranked[:8])]
-                    misses.append(f'{item["id"]} "{q}" -> not in top 8: {lost}')
+                by_type.setdefault(qtype, {}).setdefault(mode, []).append(sc["recall@12"])
+                if mode == "pipeline_actual" and sc["recall@12"] < 1.0:
+                    lost = [e for e in expected if not any(matches(x, e) for x in ranked[:12])]
+                    misses.append(f'{item["id"]} "{q}" -> not in evidence: {lost}')
 
     n_scored = len(per_mode["hybrid"])
     print(f"\nScored questions: {n_scored} (skipped: {skipped}, answerable: {answerable_count})")
-    print(f"{'mode':<24}{'Recall@5':>10}{'Recall@8':>10}{'MRR@8':>9}")
+    print(f"{'mode':<22}{'R@5':>8}{'R@8':>8}{'R@12':>8}{'MRR@8':>9}")
     summary = {}
     for mode in MODES:
         rows = per_mode[mode]
-        vals = (mean([r["recall@5"] for r in rows]), mean([r["recall@8"] for r in rows]),
-                mean([r["mrr@8"] for r in rows]))
-        summary[mode] = {"recall@5": vals[0], "recall@8": vals[1], "mrr@8": vals[2]}
-        print(f"{mode:<24}{vals[0]:>10.3f}{vals[1]:>10.3f}{vals[2]:>9.3f}")
+        vals = {k: mean([r[k] for r in rows]) for k in ("recall@5", "recall@8", "recall@12", "mrr@8")}
+        summary[mode] = vals
+        print(f"{mode:<22}{vals['recall@5']:>8.3f}{vals['recall@8']:>8.3f}"
+              f"{vals['recall@12']:>8.3f}{vals['mrr@8']:>9.3f}")
+    print("(pipeline_actual = jo evidence LLM ko milta hai: max 12 chunks, to uska R@12 hi asli number hai)")
 
-    print("\nRecall@8 by question type")
-    print(f"{'type':<18}" + "".join(f"{SHORT[m]:>10}" for m in MODES))
+    print("\nRecall@12 by question type")
+    print(f"{'type':<20}" + "".join(f"{SHORT[m]:>10}" for m in MODES))
     for qtype, modes in by_type.items():
         n = len(modes[MODES[0]])
-        print(f"{qtype + f' (n={n})':<18}" + "".join(f"{mean(modes[m]):>10.2f}" for m in MODES))
+        print(f"{qtype + f' (n={n})':<20}" + "".join(f"{mean(modes[m]):>10.2f}" for m in MODES))
 
     print("\nAbstention")
     done = sum(1 for _, a, _ in unanswerable_rows if a)
@@ -165,36 +183,24 @@ def main() -> None:
             print(f"  NOT abstained {qid}: best_dense={sig['best_dense']:.2f}, "
                   f"has_keyword={sig['has_keyword']}, has_symbol={sig['has_symbol']}")
 
-
-    print("\nAbstention threshold sweep (rule: abstain if no symbol hit AND best_dense < t; keyword hits ignored)")
-    if answerable_signals:
-        dense_vals = sorted(sig["best_dense"] for sig in answerable_signals)
-        print(f"  answerable best_dense: min={dense_vals[0]:.2f}, median={statistics.median(dense_vals):.2f}")
-    if unanswerable_rows:
-        un_vals = sorted(sig["best_dense"] for _, _, sig in unanswerable_rows)
-        print(f"  unanswerable best_dense: median={statistics.median(un_vals):.2f}, max={un_vals[-1]:.2f}")
-    for t in (0.15, 0.20, 0.25, 0.30, 0.35, 0.40):
-        ok = sum(1 for _, _, sig in unanswerable_rows if not sig["has_symbol"] and sig["best_dense"] < t)
-        bad = sum(1 for sig in answerable_signals if not sig["has_symbol"] and sig["best_dense"] < t)
-        print(f"  t={t:.2f}: unanswerable abstained {ok}/{len(unanswerable_rows)}, "
-              f"answerable wrongly abstained {bad}/{len(answerable_signals)}")
-
     p50 = statistics.median(latencies)
     p95 = sorted(latencies)[max(int(len(latencies) * 0.95) - 1, 0)]
     print(f"\nRetrieval latency (embed+search+graph): p50={p50:.0f} ms, p95={p95:.0f} ms")
 
     if missing_labels:
-        print("\nLabels NOT found in the index (excluded from scoring; fix the JSON):")
+        print("\nLabels NOT found in the index (excluded from scoring):")
         for m in missing_labels:
             print("  ", m)
     if misses:
-        print("\nMisses (pipeline mode):")
+        print("\nMisses (pipeline_actual):")
         for m in misses:
             print("  ", m)
 
-        out_path = Path(f"evaluation/results_{Path(args.golden).stem}.json")
+    out_path = Path(f"evaluation/results_{Path(args.golden).stem}.json")
     out_path.write_text(
         json.dumps({"commit_sha": args.commit_sha, "scored": n_scored, "summary": summary,
+                    "abstained_unanswerable": f"{done}/{len(unanswerable_rows)}",
+                    "wrongly_abstained_answerable": f"{len(false_abstain)}/{answerable_count}",
                     "latency_ms": {"p50": p50, "p95": p95}}, indent=2), encoding="utf-8")
     print(f"\nSaved {out_path}")
 
