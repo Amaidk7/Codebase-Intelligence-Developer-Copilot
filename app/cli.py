@@ -3,7 +3,9 @@ import json
 import secrets
 
 from sqlalchemy import text
+from pathlib import Path
 
+from app.services.diff_impact import impact_for_diff
 from app.api.security import hash_key
 from app.db import session_scope
 from app.services.graph import impact_for_symbol
@@ -79,6 +81,22 @@ def impact(email: str, repository_id: int, commit_sha: str, symbol: str) -> None
         print(json.dumps(impact_for_symbol(s, commit_id, symbol), indent=2, default=str))
 
 
+
+def impact_diff(email: str, repository_id: int, commit_sha: str, diff_file: str) -> None:
+    diff_text = Path(diff_file).read_text(encoding="utf-8-sig", errors="replace")
+    with session_scope() as s:
+        user_id = s.execute(text("SELECT id FROM users WHERE email = :e"), {"e": email}).scalar_one()
+        from app.services.access import check_access
+
+        if not check_access(s, user_id, repository_id):
+            raise SystemExit("No access to this repository")
+        commit_id = s.execute(
+            text("SELECT id FROM repository_commits WHERE repository_id = :r "
+                 "AND commit_sha = :s AND status = 'ready'"),
+            {"r": repository_id, "s": commit_sha},
+        ).scalar_one()
+        print(json.dumps(impact_for_diff(s, commit_id, diff_text), indent=2, default=str))
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -98,6 +116,11 @@ if __name__ == "__main__":
     im.add_argument("repository_id", type=int)
     im.add_argument("commit_sha")
     im.add_argument("symbol")
+    idf = sub.add_parser("impact-diff")
+    idf.add_argument("email")
+    idf.add_argument("repository_id", type=int)
+    idf.add_argument("commit_sha")
+    idf.add_argument("diff_file")
     args = parser.parse_args()
     if args.cmd == "create-user":
         create_user(args.email)
@@ -105,5 +128,7 @@ if __name__ == "__main__":
         index_repo(args.email, args.url, args.branch)
     elif args.cmd == "ask":
         ask(args.email, args.repository_id, args.commit_sha, args.question)
-    else:
+    elif args.cmd == "impact":
         impact(args.email, args.repository_id, args.commit_sha, args.symbol)
+    else:
+        impact_diff(args.email, args.repository_id, args.commit_sha, args.diff_file)

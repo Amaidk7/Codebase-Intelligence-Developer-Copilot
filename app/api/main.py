@@ -15,6 +15,7 @@ from app.logging_setup import request_id_var, setup_logging
 from app.services.graph import impact_for_symbol
 from app.services.indexer import run_index_job
 from app.services.workflow import run_copilot
+from app.services.diff_impact import impact_for_diff
 
 setup_logging()
 log = logging.getLogger("api")
@@ -72,6 +73,12 @@ class ImpactRequest(BaseModel):
     repository_id: int
     commit_sha: str
     symbol: str = Field(min_length=1, max_length=300)
+
+
+class DiffImpactRequest(BaseModel):
+    repository_id: int
+    commit_sha: str
+    diff: str = Field(min_length=1, max_length=300_000)
 
 
 def _create_job(session: Session, repository_id: int) -> int:
@@ -196,6 +203,14 @@ def impact(body: ImpactRequest, user: dict = Depends(get_current_user),
     require_repo(session, user, body.repository_id)
     commit_id = _ready_commit_id(session, body.repository_id, body.commit_sha)
     return impact_for_symbol(session, commit_id, body.symbol)
+
+
+@app.post("/v1/impact/diff")
+def impact_diff(body: DiffImpactRequest, user: dict = Depends(get_current_user),
+                session: Session = Depends(get_session)):
+    require_repo(session, user, body.repository_id)
+    commit_id = _ready_commit_id(session, body.repository_id, body.commit_sha)
+    return impact_for_diff(session, commit_id, body.diff)
 
 
 @app.delete("/v1/repos/{repository_id}")
