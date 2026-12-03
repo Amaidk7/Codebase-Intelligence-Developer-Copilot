@@ -12,11 +12,13 @@ from app.integrations.embeddings import get_embedder
 from app.services.chunker import build_chunks, embed_text
 from app.services.git_snapshot import clone_snapshot
 from app.services.parser import parse_python
+from app.services.parser_js import parse_js_ts
 from app.services.scanner import scan_repo
 from app.services.textutil import expand_identifiers
 
 log = logging.getLogger(__name__)
 CALLABLE_KINDS = {"function", "method", "class"}
+SOURCE_EXTENSIONS = (".py", ".tsx", ".ts", ".jsx", ".js", ".mjs", ".cjs")
 
 
 def update_job(job_id: int, *, stage=None, progress=None, status=None, error=None) -> None:
@@ -33,9 +35,17 @@ def update_job(job_id: int, *, stage=None, progress=None, status=None, error=Non
 
 
 def module_name_from_path(path: str) -> str:
-    name = path[:-3] if path.endswith(".py") else path
-    name = name.replace("/", ".")
+    for ext in SOURCE_EXTENSIONS:
+        if path.endswith(ext):
+            path = path[: -len(ext)]
+            break
+    name = path.replace("/", ".")
     return name[: -len(".__init__")] if name.endswith(".__init__") else name
+
+
+def _family(path: str) -> str:
+    """Python aur JS/TS ke symbols aapas me link na hon (same naam ke function ka galat edge)."""
+    return "py" if path.endswith(".py") else "js"
 
 
 def _vec(v: list[float]) -> str:
@@ -58,17 +68,19 @@ def _prepare_commit(s, repository_id: int, sha: str) -> int:
 
 
 def _build_relationships(s, commit_id, all_symbols, module_imports) -> int:
-    by_name: dict[str, list] = {}
-    for sid, _path, sym in all_symbols:
-        by_name.setdefault(sym.name, []).append((sid, sym))
+    """all_symbols: (symbol_id, path, ParsedSymbol); module_imports: (module_symbol_id, imports, path)."""
+    by_name: dict[tuple[str, str], list] = {}
+    for sid, path, sym in all_symbols:
+        by_name.setdefault((_family(path), sym.name), []).append((sid, sym))
 
     seen: set = set()
     rows: list[dict] = []
 
-    def add(src: int, name: str, rtype: str, kinds: set, conf_unique: float) -> None:
+    def add(src: int, family: str, name: str, rtype: str, kinds: set, conf_unique: float) -> None:
         if name.startswith("__"):
             return
-        cands = [(tid, sy) for tid, sy in by_name.get(name, []) if sy.kind in kinds and tid != src]
+        cands = [(tid, sy) for tid, sy in by_name.get((family, name), [])
+                 if sy.kind in kinds and tid != src]
         if not cands or len(cands) > 5:  # bahut ambiguous -> skip (galat edge se behtar)
             return
         conf = conf_unique if len(cands) == 1 else 0.4
@@ -79,14 +91,16 @@ def _build_relationships(s, commit_id, all_symbols, module_imports) -> int:
             seen.add(key)
             rows.append({"c": commit_id, "s": src, "t": tid, "n": name, "r": rtype, "conf": conf})
 
-    for sid, _path, sym in all_symbols:
+    for sid, path, sym in all_symbols:
+        family = _family(path)
         for name, is_attr in sym.calls:
-            add(sid, name, "calls", CALLABLE_KINDS, 0.7 if is_attr else 0.9)
+            add(sid, family, name, "calls", CALLABLE_KINDS, 0.7 if is_attr else 0.9)
         for base in sym.bases:
-            add(sid, base.split(".")[-1], "inherits", {"class"}, 0.9)
-    for module_sid, imports in module_imports:
+            add(sid, family, base.split(".")[-1], "inherits", {"class"}, 0.9)
+    for module_sid, imports, path in module_imports:
+        family = _family(path)
         for imp in imports:
-            add(module_sid, imp.split(".")[-1], "imports", CALLABLE_KINDS | {"module"}, 0.8)
+            add(module_sid, family, imp.split(".")[-1], "imports", CALLABLE_KINDS | {"module"}, 0.8)
 
     if rows:
         s.execute(
@@ -102,15 +116,20 @@ def _build_relationships(s, commit_id, all_symbols, module_imports) -> int:
 
 def _index_files(s, commit_id: int, workdir: Path, job_id: int) -> dict:
     all_symbols: list = []      # (symbol_id, path, ParsedSymbol)
-    module_imports: list = []   # (module_symbol_id, [imports])
+    module_imports: list = []   # (module_symbol_id, [imports], path)
     pending: list = []          # (file_id, symbol_id|None, Chunk)
     n_files = 0
 
     for path, language, source in scan_repo(workdir, settings.max_file_bytes):
         parsed, status = None, "unsupported_language"
-        if language == "python":
+        if language in ("python", "javascript", "typescript"):
             try:
-                parsed, status = parse_python(source, module_name_from_path(path)), "parsed"
+                module = module_name_from_path(path)
+                if language == "python":
+                    parsed = parse_python(source, module)
+                else:
+                    parsed = parse_js_ts(source, module, path)
+                status = "parsed"
             except (SyntaxError, ValueError, RecursionError):
                 status = "parse_error"
 
@@ -137,7 +156,7 @@ def _index_files(s, commit_id: int, workdir: Path, job_id: int) -> dict:
                 ).scalar_one()
                 qn_to_id[sym.qualified_name] = sid
                 all_symbols.append((sid, path, sym))
-            module_imports.append((qn_to_id[parsed.symbols[0].qualified_name], parsed.imports))
+            module_imports.append((qn_to_id[parsed.symbols[0].qualified_name], parsed.imports, path))
 
         for chunk in build_chunks(path, language, source, parsed):
             pending.append((file_id, qn_to_id.get(chunk.symbol), chunk))

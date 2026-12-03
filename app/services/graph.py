@@ -4,7 +4,7 @@ from sqlalchemy import text
 
 from app.services.retrieval import COLS
 
-TEST_PATH = re.compile(r"(^|/)(tests?|__tests__)/|(^|/)test_[^/]*\.py$|_test\.py$")
+TEST_PATH = re.compile(r"(^|/)(tests?|__tests__)/|(^|/)test_[^/]*\.py$|_test\.py$|\.(test|spec)\.[cm]?[jt]sx?$")
 
 EDGE_SQL = """
 SELECT r.relation_type, r.confidence, r.source_symbol_id, r.target_symbol_id,

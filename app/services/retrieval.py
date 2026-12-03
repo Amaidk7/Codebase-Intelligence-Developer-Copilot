@@ -122,7 +122,7 @@ def select_evidence(primary: list[dict], extra: list[dict], limit: int = 12, per
 
 
 
-TEST_PATH = re.compile(r"(^|/)(tests?|__tests__)/|(^|/)test_[^/]*\.py$|_test\.py$")
+TEST_PATH = re.compile(r"(^|/)(tests?|__tests__)/|(^|/)test_[^/]*\.py$|_test\.py$|\.(test|spec)\.[cm]?[jt]sx?$")
 
 
 def demote_tests(rows: list[dict], question: str, factor: float = 0.5) -> list[dict]:

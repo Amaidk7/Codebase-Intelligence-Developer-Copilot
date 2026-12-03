@@ -90,11 +90,11 @@ def build_workflow(session, embedder, llm):
 
     def synthesize(state: CopilotState) -> dict:
         if llm is None:
-            return {"draft": normalize_citations(llm.generate(SYSTEM_PROMPT, prompt))}
+            return {"draft": extractive_answer(state["question"], state["evidence"])}
         prompt = build_user_prompt(state["question"], state["evidence"], state["graph_context"],
                                    state["intent"], strict=state["attempts"] > 0)
         try:
-            return {"draft": llm.generate(SYSTEM_PROMPT, prompt)}
+            return {"draft": normalize_citations(llm.generate(SYSTEM_PROMPT, prompt))}
         except Exception as exc:  # noqa: BLE001  (provider down -> graceful fallback)
             return {"draft": extractive_answer(state["question"], state["evidence"],
                                                note=f"LLM unavailable: {type(exc).__name__}")}
