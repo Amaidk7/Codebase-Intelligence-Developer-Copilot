@@ -24,6 +24,8 @@ There is no web UI yet. Not deployed.
   one retry, then the answer is returned with a warning and unverified citations removed.
 - Abstains when no symbol matches and the best dense similarity is below a threshold.
 - Works without any LLM (extractive mode), with a local Ollama model, or with the Anthropic API.
+- Maps a unified diff (made against the indexed commit) to the symbols it changes, then lists their callers,
+  related tests, and changed symbols that have callers but no known tests.
 
 ## Architecture
 
@@ -102,6 +104,7 @@ in the runs I observed.
 | `GET /v1/repos/{id}/symbols` | Browse symbols (filter by path, name, kind, language) |
 | `POST /v1/chat` | Ask a question: answer, citations, trace id |
 | `POST /v1/impact` | Callers, tests and callees for a symbol |
+| `POST /v1/impact/diff` | Changed symbols, callers, suggested tests and risk areas for a unified diff made against the indexed commit |
 | `DELETE /v1/repos/{id}` | Owner-only deletion |
 | `GET /health` | Health check |
 
@@ -176,6 +179,8 @@ Result files are in `evaluation/results_*.json`.
 - Indexing uses FastAPI background tasks, not a durable queue. Re-indexing a commit replaces its rows;
   I have not tested bit-for-bit determinism.
 - No rate limiting, no row-level security, no UI, no deployment.
+- Diff impact was checked by hand on a small, comment-only change; multi-file diffs, renames and deletions are
+  covered only by unit tests.
 
 ## Security decisions
 
@@ -201,6 +206,6 @@ Result files are in `evaluation/results_*.json`.
 
 - Test-file demotion (score x0.5 when the question does not mention tests): improved MRR on the
   dev and frozen sets, neutral on holdout. Not enabled; needs a fresh set.
-- Diff-based impact (changed lines to changed symbols), Tree-sitter for JS/TS.
+- Tree-sitter for JS/TS.
 - Cross-encoder reranker for multi-function questions.
 - React UI, rate limiting, row-level security, container deployment.
