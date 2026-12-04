@@ -137,6 +137,6 @@ def impact_for_diff(session, commit_id: int, diff_text: str) -> dict:
             "The diff must be made against the indexed commit; line numbers of the old side are matched to indexed symbols.",
             "Renamed files are matched by their old path only. New files have no indexed symbols to compare.",
             "Callers and tests come from static analysis: dynamic dispatch and callbacks are invisible.",
-            "Only Python files are indexed; changes in other files appear under unindexed_files.",
+            "Only Python and JavaScript/TypeScript files are parsed into symbols; changes in other files appear under unindexed_files.",
         ],
     }

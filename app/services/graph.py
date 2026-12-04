@@ -64,7 +64,7 @@ def impact_for_symbol(session, commit_id: int, symbol_query: str) -> dict:
     ).mappings().all()
     limitations = [
         "Static analysis only: dynamic dispatch, reflection, callbacks and decorators-based wiring are invisible.",
-        "Only Python files are parsed in this version (JS/TS not analysed yet).",
+        "Python and JavaScript/TypeScript files are parsed; other languages are stored as raw text only.",
         "Method calls via an attribute (obj.method()) are matched by name only, so they are marked inferred.",
     ]
     if not syms:

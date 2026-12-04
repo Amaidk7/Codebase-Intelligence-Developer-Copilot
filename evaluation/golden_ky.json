@@ -1,0 +1,25 @@
+[
+  {"id": "k01", "type": "symbol_lookup", "question": "Where is the timeout function defined?", "expected": ["utils.timeout.timeout"]},
+  {"id": "k02", "type": "symbol_lookup", "question": "Where is the TimeoutError class defined?", "expected": ["TimeoutError.TimeoutError"]},
+  {"id": "k03", "type": "symbol_lookup", "question": "Where is HTTPError defined?", "expected": ["HTTPError.HTTPError"]},
+
+  {"id": "k04", "type": "exact_identifier", "question": "What does deepMerge do?", "expected": ["merge.deepMerge"]},
+  {"id": "k05", "type": "exact_identifier", "question": "Show normalizeRetryOptions", "expected": ["normalize.normalizeRetryOptions"]},
+  {"id": "k06", "type": "exact_identifier", "question": "What does isRawNetworkError check?", "expected": ["is-network-error.isRawNetworkError"]},
+
+  {"id": "k07", "type": "flow", "question": "How does ky calculate the delay between retries?", "expected": ["Ky.Ky.#calculateRetryDelay", "Ky.Ky.#calculateDelay"]},
+  {"id": "k08", "type": "flow", "question": "How are hooks run before a request is sent?", "expected": ["Ky.Ky.#runBeforeRequestHooks"]},
+  {"id": "k09", "type": "flow", "question": "How does ky enforce a total timeout for the whole request?", "expected": ["Ky.Ky.#raceWithTotalTimeout", "Ky.Ky.#throwIfTotalTimeoutExhausted"]},
+  {"id": "k10", "type": "flow", "question": "How are search parameters applied to the request URL?", "expected": ["Ky.applySearchParameters"]},
+  {"id": "k11", "type": "flow", "question": "How does ky limit the size of a response body?", "expected": ["body.limitResponseSize", "Ky.Ky.#limitResponseSize"]},
+  {"id": "k12", "type": "flow", "question": "How does ky decide whether a thrown error should be retried?", "expected": ["Ky.Ky.#retryFromError"]},
+
+  {"id": "k13", "type": "impact", "question": "What calls validateTimeoutOption?", "expected": ["Ky.Ky.constructor"]},
+  {"id": "k14", "type": "impact", "question": "What calls createTextDecoder?", "expected": ["Ky.readResponseText"]},
+  {"id": "k15", "type": "impact", "question": "What calls cloneInitHookOptions?", "expected": ["Ky.Ky.create"]},
+
+  {"id": "k16", "type": "unanswerable", "question": "How does the library encrypt request bodies with AES?", "expected": []},
+  {"id": "k17", "type": "unanswerable", "question": "Where is the Redis cache layer configured?", "expected": []},
+  {"id": "k18", "type": "unanswerable", "question": "How does ky render React components?", "expected": []},
+  {"id": "k19", "type": "unanswerable", "question": "Which module implements database migrations?", "expected": []}
+]
