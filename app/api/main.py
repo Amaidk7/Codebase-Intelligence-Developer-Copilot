@@ -18,6 +18,9 @@ from app.services.workflow import run_copilot
 from app.services.diff_impact import impact_for_diff
 from app.api.ratelimit import chat_limit, impact_limit, index_limit
 from app.services.access import check_access
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.config import settings
 
 setup_logging()
 log = logging.getLogger("api")
@@ -46,6 +49,15 @@ async def request_context(request: Request, call_next):
         return response
     finally:
         request_id_var.reset(token)
+
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
+    allow_methods=["GET", "POST", "DELETE"],
+    allow_headers=["X-API-Key", "Content-Type"],
+    expose_headers=["Retry-After", "x-request-id"],
+)
 
 
 class RepoCreate(BaseModel):
@@ -103,6 +115,20 @@ def _ready_commit_id(session: Session, repository_id: int, sha: str) -> int:
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+
+@app.get("/v1/repos")
+def list_repos(user: dict = Depends(get_current_user), session: Session = Depends(get_session)):
+    rows = session.execute(
+        text("SELECT r.id, r.remote_url, r.default_branch, r.created_at "
+             "FROM repositories r JOIN repository_members m ON m.repository_id = r.id "
+             "WHERE m.user_id = :u ORDER BY r.id"),
+        {"u": user["id"]},
+    ).mappings().all()
+    return [dict(r) for r in rows]
+
+
 
 
 @app.post("/v1/repos", status_code=202)

@@ -123,11 +123,26 @@ def check_reproducible(email: str, repository_id: int, commit_sha: str) -> None:
     print("structure identical:", before["structure_hash"] == after["structure_hash"])
     print("embeddings identical:", before["embedding_hash"] == after["embedding_hash"])
 
+
+
+def new_key(email: str) -> None:
+    key = "cp_" + secrets.token_urlsafe(32)
+    with session_scope() as s:
+        updated = s.execute(text("UPDATE users SET api_key_hash = :h WHERE email = :e"),
+                            {"h": hash_key(key), "e": email}).rowcount
+    if not updated:
+        raise SystemExit("No such user")
+    print(f"New API key for {email} (old key stops working; shown only now, do not share):")
+    print(key)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="cmd", required=True)
     cu = sub.add_parser("create-user")
     cu.add_argument("email")
+    nk = sub.add_parser("new-key")
+    nk.add_argument("email")
     ir = sub.add_parser("index-repo")
     ir.add_argument("email")
     ir.add_argument("url")
@@ -154,6 +169,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.cmd == "create-user":
         create_user(args.email)
+    elif args.cmd == "new-key":
+        new_key(args.email)
     elif args.cmd == "index-repo":
         index_repo(args.email, args.url, args.branch)
     elif args.cmd == "ask":

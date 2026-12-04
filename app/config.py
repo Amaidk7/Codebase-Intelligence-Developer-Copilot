@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     workspace_dir: str = ".workspaces"
     max_file_bytes: int = 300_000
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     min_dense_similarity: float = 0.35
 
 
