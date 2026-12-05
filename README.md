@@ -4,8 +4,8 @@ A backend that indexes a Git repository at a **pinned commit** and answers quest
 with **file/line citations that are checked against the indexed code**. It also produces a
 static-analysis **impact view** (direct callers, inferred callers, tests) for a symbol or a diff.
 
-**Status:** working backend for **Python and JavaScript/TypeScript** repositories, run and
-evaluated locally. There is no web UI yet and it is not deployed.
+**Status:** working backend for **Python and JavaScript/TypeScript** repositories plus a small React
+web UI, run and evaluated locally. Not deployed.
 
 ## What it does
 
@@ -53,6 +53,7 @@ flowchart LR
 ## Stack
 
 Python 3.13 (3.11+), FastAPI, PostgreSQL + pgvector (Neon free tier works), SQLAlchemy (raw SQL),
+React 19 + TypeScript + Vite (web UI, `web/`),
 Alembic, sentence-transformers `all-MiniLM-L6-v2` (CPU), Tree-sitter, LangGraph, optional Ollama
 (`llama3.2:3b`) or Anthropic.
 
@@ -103,10 +104,34 @@ Optional local LLM: install Ollama, run `ollama pull llama3.2:3b`, and set
 `LLM_PROVIDER=ollama` in `.env`. On a CPU-only laptop an answer took roughly 2.5 to 4.5 minutes
 in the runs I observed.
 
+
+## Web UI
+
+A small React + TypeScript (Vite) app in `web/`: pick a repository and indexed commit, ask questions,
+click a citation to open the cited code with the lines highlighted, and run symbol or diff impact.
+
+```powershell
+# terminal 1 (project root, virtual environment active)
+uvicorn app.api.main:app --reload --reload-dir app
+# terminal 2
+cd web
+npm install
+npm run dev        # http://localhost:5173
+```
+
+Paste the API key from `python -m app.cli create-user` (or `python -m app.cli new-key <email>` if you lost
+it). The key is kept in the browser tab's session storage. The API allows the dev origin through the
+`CORS_ORIGINS` setting (default `http://localhost:5173,http://127.0.0.1:5173`). Answer text is rendered as
+plain text, never as HTML. `npm test` runs 9 component and integration tests against a mocked API (jsdom);
+there are no real-browser end-to-end tests yet. CI runs the Python tests and the web tests and build.
+
+
+
 ## API
 
 | Method and path | Purpose |
 |---|---|
+| `GET /v1/repos` | Repositories the caller is a member of |
 | `POST /v1/repos` | Register a repo and start indexing (returns `repository_id`, `job_id`) |
 | `POST /v1/repos/{id}/index` | Index a specific commit |
 | `GET /v1/jobs/{id}` | Indexing status |
@@ -212,7 +237,7 @@ Result files are in `evaluation/results_*.json`.
 - Diff impact was checked by hand on a small, comment-only change; multi-file diffs, renames and deletions
   are covered only by unit tests.
 - Indexing uses FastAPI background tasks, not a durable queue. Rate limits are per process.
-- No Docker image, no row-level security, no UI, no deployment.
+- No Docker image, no row-level security, no deployment, no real-browser end-to-end tests.
 
 ## Security decisions
 
@@ -234,9 +259,10 @@ Result files are in `evaluation/results_*.json`.
 5. Ask "How does the Kubernetes autoscaler decide how many pods to run?" and show the abstention.
 6. Call `GET /v1/repos/1/commits` with a second user's key and show the 404.
 7. Index `sindresorhus/ky` and run the impact command for `raceWithTimeout` (TypeScript).
+8. Open the web UI, ask a question and click a citation to show the cited code.
 
 ## Roadmap
 
 - Enable and re-evaluate test-file demotion.
 - A cross-encoder reranker for multi-function questions.
-- React UI, a tested container image, row-level security, deployment.
+- Browser end-to-end tests, a tested container image, row-level security, deployment.
